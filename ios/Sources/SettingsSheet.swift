@@ -28,6 +28,8 @@ struct SettingsSheet: View {
                     Text("修改后自动保存。真机调试填电脑的局域网地址，例如 http://192.168.1.10:8000")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

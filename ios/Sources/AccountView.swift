@@ -47,10 +47,12 @@ struct AccountView: View {
                             .font(.body.bold())
                             .frame(maxWidth: .infinity)
                     }
-                    .listRowBackground(Color.red)
+                    .listRowBackground(Theme.danger)
                     .foregroundStyle(.white)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
         }

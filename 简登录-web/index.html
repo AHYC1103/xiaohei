@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="简登录">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffffff">
+<title>简登录</title>
+<style>
+  :root{
+    /* Gem Wallet 浅色 */
+    --bg:#F2F2F7; --surface:#FFFFFF; --fg:#222222; --muted:#818181;
+    --line:rgba(0,0,0,.08); --fill:#F4F4F4;
+    --accent:#2D5BE6; --accent-press:#1742C5; --danger:#F84E4E; --success:#1B9A6C;
+  }
+  html[data-theme="dark"]{
+    /* Gem Wallet 深色 */
+    --bg:#1C1C1E; --surface:#222222; --fg:#FFFFFF; --muted:#818181;
+    --line:rgba(255,255,255,.08); --fill:#333333;
+    --accent:#2D5BE6; --accent-press:#1742C5; --danger:#F84E4E; --success:#1B9A6C;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--fg);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    transition:background .2s,color .2s;
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:10px 18px 28px}
+
+  /* 顶栏 */
+  header{display:flex;align-items:center;gap:12px;padding:6px 0 14px}
+  .icon-btn{
+    width:34px;height:34px;flex:0 0 34px;border:0;border-radius:10px;background:var(--fill);
+    color:var(--fg);font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer;
+  }
+  .icon-btn:active{opacity:.6}
+  .seg{display:flex;flex:1;background:var(--fill);border-radius:10px;padding:3px}
+  .seg button{
+    flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-size:15px;
+    padding:7px 0;border-radius:8px;cursor:pointer;transition:.15s;
+  }
+  .seg button.on{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  html[data-theme="dark"] .seg button.on{background:var(--surface)}
+
+  h1{font-size:20px;margin:14px 0 18px}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+  .field{margin-bottom:16px}
+  input[type=text],input[type=password],input[type=url]{
+    width:100%;padding:13px 12px;font:inherit;color:var(--fg);background:var(--surface);
+    border:1px solid var(--line);border-radius:12px;outline:none;
+  }
+  input:focus{border-color:var(--accent)}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .btn{
+    width:100%;padding:14px;border:0;border-radius:12px;background:var(--accent);color:#fff;
+    box-shadow:none;
+    font:inherit;font-weight:600;font-size:16px;cursor:pointer;margin-top:6px;
+  }
+  .btn:active{opacity:.85}
+  .btn[disabled]{opacity:.5}
+  .btn.danger{background:var(--danger)}
+  .msg{font-size:13px;margin:12px 0 0;min-height:18px}
+  .msg.err{color:var(--danger)}
+  .msg.ok{color:var(--success)}
+
+  .row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:13px 0;border-bottom:1px solid var(--line);
+  }
+  .row:last-child{border-bottom:0}
+  .row .k{font-size:15px}
+  .row .v{font-size:15px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:8px 0 18px}
+  .sw{position:relative;width:50px;height:30px;flex:0 0 50px}
+  .sw input{opacity:0;width:100%;height:100%;margin:0;cursor:pointer;position:relative;z-index:2}
+  .sw i{
+    position:absolute;inset:0;border-radius:30px;background:rgba(120,120,128,.32);transition:.2s;
+  }
+  .sw i::after{
+    content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;
+    background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s;
+  }
+  .sw input:checked + i{background:var(--success)}
+  
+  .btn:active{background:var(--accent-press)}
+  
+  .sw input:checked + i::after{transform:translateX(20px)}
+  footer{font-size:12px;color:var(--muted);text-align:center;margin-top:26px;line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="icon-btn" id="themeBtn" aria-label="切换深浅色">🌙</button>
+    <div class="seg" id="seg">
+      <button data-view="login" class="on">登录</button>
+      <button data-view="register">注册</button>
+    </div>
+    <button class="icon-btn" id="gearBtn" aria-label="设置">⚙️</button>
+  </header>
+
+  <!-- 未登录 -->
+  <section id="authView">
+    <h1 id="authTitle">登录</h1>
+
+    <div id="loginPane">
+      <div class="field">
+        <label for="lname">名称</label>
+        <input id="lname" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="输入名称">
+      </div>
+      <div class="field">
+        <label for="lpass">密码</label>
+        <input id="lpass" type="password" autocomplete="current-password" placeholder="输入密码">
+      </div>
+      <button class="btn" id="loginBtn">登录</button>
+      <p class="msg" id="loginMsg"></p>
+    </div>
+
+    <div id="regPane" class="hidden">
+      <div class="field">
+        <label for="rname">名称</label>
+        <input id="rname" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="字母或数字">
+        <div class="hint">仅限字母与数字，长度小于 64 位</div>
+      </div>
+      <div class="field">
+        <label for="rpass">密码</label>
+        <input id="rpass" type="password" autocomplete="new-password" placeholder="至少 8 位">
+        <div class="hint">长度大于等于 8 位</div>
+      </div>
+      <button class="btn" id="regBtn">注册</button>
+      <p class="msg" id="regMsg"></p>
+    </div>
+
+    <!-- 未登录时的设置 -->
+    <div id="guestSettings" class="hidden">
+      <h1>设置</h1>
+      <div class="card">
+        <div class="row">
+          <span class="k">深色模式</span>
+          <span class="sw"><input type="checkbox" id="darkSwGuest"><i></i></span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="apiGuest">接口地址</label>
+        <input id="apiGuest" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.10:8000">
+        <div class="hint">自动保存。真机填电脑的局域网地址，例如 http://192.168.1.10:8000</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 已登录 -->
+  <section id="accountView" class="hidden">
+    <h1>设置</h1>
+    <div class="card">
+      <div class="row"><span class="k">名称</span><span class="v" id="accName"></span></div>
+      <div class="row"><span class="k">ID</span><span class="v" id="accID"></span></div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <span class="k">深色模式</span>
+        <span class="sw"><input type="checkbox" id="darkSwAcc"><i></i></span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="apiAcc">接口地址</label>
+      <input id="apiAcc" type="url" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.10:8000">
+      <div class="hint">自动保存。真机填电脑的局域网地址，例如 http://192.168.1.10:8000</div>
+    </div>
+    <button class="btn danger" id="logoutBtn">退出登录</button>
+  </section>
+
+  <footer>
+    简登录 · 网页版<br>
+    手机 Safari 打开后点「分享 → 添加到主屏幕」，就是一个图标
+  </footer>
+</div>
+
+<script>
+(function () {
+  const DEFAULT_API = "http://127.0.0.1:8000";
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => localStorage.getItem(k),
+    set: (k, v) => localStorage.setItem(k, v),
+    del: (k) => localStorage.removeItem(k)
+  };
+
+  /* ---------- 主题 ---------- */
+  function applyTheme(dark) {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#1C1C1E" : "#F2F2F7");
+    $("themeBtn").textContent = dark ? "☀️" : "🌙";
+    $("darkSwGuest").checked = dark;
+    $("darkSwAcc").checked = dark;
+    store.set("darkMode", dark ? "1" : "0");
+  }
+  const isDark = () => store.get("darkMode") === "1";
+  $("themeBtn").onclick = () => applyTheme(!isDark());
+  $("darkSwGuest").onchange = (e) => applyTheme(e.target.checked);
+  $("darkSwAcc").onchange = (e) => applyTheme(e.target.checked);
+  applyTheme(isDark());
+
+  /* ---------- 接口地址 ---------- */
+  function apiBase() {
+    const v = (store.get("apiBaseURL") || "").trim();
+    return v || DEFAULT_API;
+  }
+  function bindApi(input) {
+    input.value = store.get("apiBaseURL") || DEFAULT_API;
+    input.addEventListener("input", () => store.set("apiBaseURL", input.value.trim()));
+    input.addEventListener("blur", () => { input.value = apiBase(); store.set("apiBaseURL", input.value); });
+  }
+  bindApi($("apiGuest"));
+  bindApi($("apiAcc"));
+
+  /* ---------- 视图切换 ---------- */
+  const seg = $("seg");
+  let current = "login";
+  seg.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (!b) return;
+    current = b.dataset.view;
+    [...seg.children].forEach((x) => x.classList.toggle("on", x === b));
+    $("loginPane").classList.toggle("hidden", current !== "login");
+    $("regPane").classList.toggle("hidden", current !== "register");
+    $("guestSettings").classList.add("hidden");
+    $("authTitle").textContent = current === "login" ? "登录" : "注册";
+    $("authTitle").classList.remove("hidden");
+  });
+  $("gearBtn").onclick = () => {
+    const showing = !$("guestSettings").classList.contains("hidden");
+    if (showing) {
+      $("guestSettings").classList.add("hidden");
+      $("authTitle").classList.remove("hidden");
+      (current === "login" ? $("loginPane") : $("regPane")).classList.remove("hidden");
+      return;
+    }
+    if (!store.get("session.name")) {
+      $("authTitle").classList.add("hidden");
+      $("loginPane").classList.add("hidden");
+      $("regPane").classList.add("hidden");
+      $("guestSettings").classList.remove("hidden");
+    }
+  };
+
+  /* ---------- 网络 ---------- */
+  async function sha256hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function cnReason(reason) {
+    switch (reason) {
+      case "Name already taken": return "该昵称已被使用";
+      case "Wrong name or password": return "名称或密码错误";
+      case "Invalid name": return "名称仅限字母与数字，长度小于 64 位";
+      case "No ID left": return "服务端 ID 已发完";
+      case "Invalid request": return "请求格式有误";
+      default: return reason || "操作失败";
+    }
+  }
+
+  async function call(action, name, password) {
+    const base = apiBase().replace(/\/+$/, "");
+    let res;
+    try {
+      res = await fetch(base + "/UserLogin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([action, name, await sha256hex(password)])
+      });
+    } catch (e) {
+      throw new Error("连接失败：" + (e.message || "网络不可达"));
+    }
+    let data;
+    try { data = await res.json(); } catch (e) { throw new Error("服务端返回异常"); }
+    if (!Array.isArray(data) || !data.length) throw new Error("服务端返回异常");
+    if (data[0] !== "success") throw new Error(cnReason(data[1]));
+    return data[1] || "";
+  }
+
+  /* ---------- 登录 / 注册 ---------- */
+  function setMsg(el, text, ok) {
+    el.textContent = text || "";
+    el.className = "msg" + (text ? (ok ? " ok" : " err") : "");
+  }
+
+  $("loginBtn").onclick = async () => {
+    const name = $("lname").value.trim();
+    const pass = $("lpass").value;
+    const msg = $("loginMsg");
+    if (!name) return setMsg(msg, "请输入名称");
+    if (!pass) return setMsg(msg, "请输入密码");
+    $("loginBtn").disabled = true; setMsg(msg, "登录中…", true);
+    try {
+      const id = await call("login", name, pass);
+      signIn({ id, name });
+    } catch (e) {
+      setMsg(msg, e.message);
+    } finally {
+      $("loginBtn").disabled = false;
+    }
+  };
+
+  $("regBtn").onclick = async () => {
+    const name = $("rname").value.trim();
+    const pass = $("rpass").value;
+    const msg = $("regMsg");
+    if (!/^[A-Za-z0-9]{1,63}$/.test(name)) return setMsg(msg, "名称仅限字母与数字，长度小于 64 位");
+    if (pass.length < 8) return setMsg(msg, "密码长度至少 8 位");
+    $("regBtn").disabled = true; setMsg(msg, "注册中…", true);
+    try {
+      const id = await call("register", name, pass);
+      signIn({ id, name });
+    } catch (e) {
+      setMsg(msg, e.message);
+    } finally {
+      $("regBtn").disabled = false;
+    }
+  };
+
+  $("lpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("loginBtn").click(); });
+  $("rpass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("regBtn").click(); });
+
+  /* ---------- 登录态 ---------- */
+  function signIn(user) {
+    store.set("session.name", user.name);
+    store.set("session.id", user.id || "");
+    $("lpass").value = "";
+    $("rpass").value = "";
+    setMsg($("loginMsg"), "");
+    setMsg($("regMsg"), "");
+    render();
+  }
+  function signOut() {
+    store.del("session.name");
+    store.del("session.id");
+    render();
+  }
+  $("logoutBtn").onclick = signOut;
+
+  function render() {
+    const name = store.get("session.name");
+    const id = store.get("session.id") || "";
+    const logged = !!name;
+    $("accountView").classList.toggle("hidden", !logged);
+    $("authView").classList.toggle("hidden", logged);
+    $("accName").textContent = name || "";
+    $("accID").textContent = id || "—";
+    document.querySelector("header").classList.toggle("hidden", logged);
+    window.scrollTo(0, 0);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

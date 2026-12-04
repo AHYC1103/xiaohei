@@ -6,10 +6,10 @@ extension View {
         self
             .padding(.horizontal, 12)
             .padding(.vertical, 12)
-            .background(Color.gray.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.inputBackground, in: RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.gray.opacity(0.18), lineWidth: 0.5)
+                    .strokeBorder(Theme.separator, lineWidth: 1)
             )
     }
 }
@@ -20,7 +20,7 @@ struct FieldLabel: View {
     var body: some View {
         Text(text)
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.secondaryText)
     }
 }
 
@@ -43,6 +43,7 @@ struct PrimaryButton: View {
             .frame(height: 46)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Theme.blue)
         .disabled(isLoading)
     }
 }

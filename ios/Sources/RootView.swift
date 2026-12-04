@@ -12,6 +12,8 @@ struct RootView: View {
                 AuthView()
             }
         }
+        .tint(Theme.blue)
+        .background(Theme.background)
         .preferredColorScheme(darkMode ? .dark : .light)
         .animation(.easeInOut(duration: 0.2), value: session.user)
     }

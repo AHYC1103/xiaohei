@@ -35,6 +35,7 @@ struct AuthView: View {
             }
             .navigationTitle("简登录")
             .navigationBarTitleDisplayMode(.inline)
+            .background(Theme.background)
             .sheet(isPresented: $showSettings) {
                 SettingsSheet()
             }
@@ -48,8 +49,10 @@ struct AuthView: View {
                 darkMode.toggle()
             } label: {
                 Image(systemName: darkMode ? "sun.max.fill" : "moon.fill")
-                    .font(.system(size: 17))
-                    .frame(width: 28, height: 28)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10))
             }
             .accessibilityLabel(darkMode ? "切换到浅色" : "切换到深色")
 
@@ -64,8 +67,10 @@ struct AuthView: View {
                 showSettings = true
             } label: {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: 17))
-                    .frame(width: 28, height: 28)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10))
             }
             .accessibilityLabel("设置")
         }
