@@ -54,3 +54,13 @@ enum Theme {
     static var inputBackground: Color { surface }
     static var cardBackground: Color { surface }
 }
+
+// MARK: - 工具栏位置兼容层
+// topBarTrailing 是 iOS 17 才有的 ToolbarItemPlacement，iOS 16 用 navigationBarTrailing。
+// 直接写 .topBarTrailing 会让装在 iOS 16 上的包在 dyld 阶段因符号缺失 SIGABRT 闪退。
+extension ToolbarItemPlacement {
+    static var compatTrailing: ToolbarItemPlacement {
+        if #available(iOS 17.0, *) { return .topBarTrailing }
+        return .navigationBarTrailing
+    }
+}

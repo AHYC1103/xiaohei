@@ -33,7 +33,7 @@ struct SettingsSheet: View {
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .compatTrailing) {
                     Button("完成") { dismiss() }
                 }
             }
