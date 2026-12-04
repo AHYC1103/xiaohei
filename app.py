@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-简登录 · 服务端 1.0
+简登录 · 服务端 2.1
 纯标准库，无第三方依赖。
 
 启动行为：
@@ -17,13 +17,6 @@
 响应体（JSON 数组，两个元素）：
     ["success", "<10 位 id>"]
     ["error",   "<英文原因>"]
-
-错误原因：
-    "Name already taken"      昵称已被占用
-    "Wrong name or password"  登录失败
-    "Invalid name"            名称不是字母数字，或超过 63 位
-    "Invalid request"         请求体格式不对
-    "No ID left"              10 位 id 发完了
 
 回到浏览器访问 /UserLogin/health 可以确认服务活着。
 """
@@ -144,7 +137,7 @@ def hmac_compare(a, b):
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SimpleAuth/1.0"
+    server_version = "SimpleAuth/2.1"
     protocol_version = "HTTP/1.1"
 
     # 统一入口：/UserLogin 和 /UserLogin/register、/UserLogin/login 都收
@@ -261,7 +254,7 @@ def lan_ip():
 
 def main():
     created = prepare_db()
-    print("简登录 服务端 1.0", flush=True)
+    print("简登录 服务端 2.1", flush=True)
     print("  数据库：{} {}".format(DB_PATH, "（新建）" if created else "（已存在，继续）"), flush=True)
     print("  本机：http://127.0.0.1:{}{}".format(PORT, BASE_PATH), flush=True)
     print("  内网：http://{}:{}{}".format(lan_ip(), PORT, BASE_PATH), flush=True)
