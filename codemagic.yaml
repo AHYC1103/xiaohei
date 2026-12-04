@@ -1,0 +1,43 @@
+# Codemagic 配置：不碰自己电脑，用它的 macOS 机器编出未签名 ipa
+# 用法：codemagic.io 用 GitHub 登录 → Add application → 选 simpleauth → 它会自动读到这个文件 → Start new build
+workflows:
+  ios-unsigned:
+    name: SimpleAuth 未签名 ipa
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      vars:
+        XCODE_PROJECT: "ios/SimpleAuth.xcodeproj"
+        XCODE_SCHEME: "SimpleAuth"
+    scripts:
+      - name: 打印环境
+        script: |
+          xcodebuild -version
+          xcodebuild -list -project "$XCODE_PROJECT"
+      - name: 编译（不签名）
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: 打包 ipa
+        script: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/SimpleAuth.app"
+          test -d "$APP" || { echo "找不到 $APP"; exit 1; }
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry SimpleAuth-unsigned.ipa Payload
+          unzip -l SimpleAuth-unsigned.ipa | tail -5
+    artifacts:
+      - out/*.ipa
+      - build/Build/Products/Release-iphoneos/*.app/**/*.plist
