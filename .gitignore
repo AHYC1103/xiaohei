@@ -9,3 +9,4 @@ SimpleAuth/
 *.zip
 .tmp-tool-results/
 .DS_Store
+certs/
