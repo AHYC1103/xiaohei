@@ -16,16 +16,21 @@
 
 响应体（JSON 数组，两个元素）：
     ["success", "<10 位 id>"]
-    ["error",   ""]
+    ["error",   "<英文原因>"]
 
-说明：
-    名称格式、密码强度这些校验全部由客户端负责，服务端不查。
-    服务端只管三件事：存、发号、比对，结果只有成功和失败两种。
+错误原因：
+    "Name already taken"      昵称已被占用
+    "Wrong name or password"  登录失败
+    "Invalid name"            名称不是字母数字，或超过 63 位
+    "Invalid request"         请求体格式不对
+    "No ID left"              10 位 id 发完了
+
+回到浏览器访问 /UserLogin/health 可以确认服务活着。
 """
 
-import hmac
 import json
 import os
+import re
 import socket
 import sqlite3
 import time
@@ -40,10 +45,15 @@ HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "8000"))
 
 BASE_PATH = "/UserLogin"
+NAME_RE = re.compile(r"^[A-Za-z0-9]{1,63}$")
 ID_SPACE_MAX = 10 ** 10 - 1        # id 从 0000000000 数到 9999999999
 
-OK = "success"
-FAIL = "error"
+# 返回给客户端的英文说明
+MSG_NAME_TAKEN = "Name already taken"
+MSG_WRONG_LOGIN = "Wrong name or password"
+MSG_INVALID_NAME = "Invalid name"
+MSG_INVALID_REQUEST = "Invalid request"
+MSG_NO_ID_LEFT = "No ID left"
 
 
 class NameTaken(Exception):
@@ -57,7 +67,7 @@ class NoIDLeft(Exception):
 # ---------- 数据库 ----------
 
 def connect():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -114,69 +124,88 @@ def register_user(conn, name, passwd_hash):
 
 
 def check_login(conn, name, passwd_hash):
-    """对上返回 id，对不上返回 None。"""
-    row = conn.execute("SELECT id, passwd FROM users WHERE name = ?", (name,)).fetchone()
+    """返回 id；名字或哈希对不上返回 None。"""
+    row = conn.execute(
+        "SELECT id, passwd FROM users WHERE name = ?", (name,)
+    ).fetchone()
     if row is None:
         return None
-    if not hmac.compare_digest(str(row["passwd"]), str(passwd_hash)):
+    if not hmac_compare(row["passwd"], passwd_hash):
         return None
     return row["id"]
+
+
+def hmac_compare(a, b):
+    """定长比较，避免按字符逐个返回带来的时间差。"""
+    import hmac
+    return hmac.compare_digest(str(a), str(b))
 
 
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SimpleAuth/2.0"
+    server_version = "SimpleAuth/1.0"
     protocol_version = "HTTP/1.1"
 
+    # 统一入口：/UserLogin 和 /UserLogin/register、/UserLogin/login 都收
     def do_POST(self):
-        path = urlparse(self.path).path.rstrip("/").lower()
-
+        path = urlparse(self.path).path.rstrip("/") or "/"
         payload = self.read_json()
+
+        if payload is None:
+            return self.reply(400, ["error", MSG_INVALID_REQUEST])
         if not isinstance(payload, list) or len(payload) < 3:
-            return self.reply([FAIL, ""])
+            return self.reply(400, ["error", MSG_INVALID_REQUEST])
 
         action = str(payload[0]).strip().lower()
         name = payload[1]
         passwd_hash = payload[2]
 
         if not isinstance(name, str) or not isinstance(passwd_hash, str):
-            return self.reply([FAIL, ""])
-        if not name or not passwd_hash:
-            return self.reply([FAIL, ""])
+            return self.reply(400, ["error", MSG_INVALID_REQUEST])
+        name = name.strip()
 
-        # 地址里写动作也行，此时以地址为准
-        if path.endswith("/register"):
+        lowered = path.lower()
+        if lowered in ("/userlogin", "/"):
+            pass                                # 动作看 payload[0]
+        elif lowered.endswith("/register"):
             action = "register"
-        elif path.endswith("/login"):
+        elif lowered.endswith("/login"):
             action = "login"
+        else:
+            return self.reply(404, ["error", MSG_INVALID_REQUEST])
 
         if action == "register":
             return self.handle_register(name, passwd_hash)
         if action == "login":
             return self.handle_login(name, passwd_hash)
-        return self.reply([FAIL, ""])
+        return self.reply(400, ["error", MSG_INVALID_REQUEST])
 
     def do_GET(self):
-        if urlparse(self.path).path.rstrip("/") == BASE_PATH + "/health":
-            return self.reply([OK, "ok"])
-        self.reply([FAIL, ""])
+        path = urlparse(self.path).path.rstrip("/")
+        if path == BASE_PATH + "/health":
+            return self.reply(200, ["success", "ok"])
+        self.reply(404, ["error", MSG_INVALID_REQUEST])
 
     # ----- 两个动作 -----
 
     def handle_register(self, name, passwd_hash):
+        if not NAME_RE.match(name):
+            return self.reply(400, ["error", MSG_INVALID_NAME])
+
         conn = connect()
         try:
             try:
                 user_id = register_user(conn, name, passwd_hash)
-            except (NameTaken, NoIDLeft):
-                print("  注册失败  {}".format(name), flush=True)
-                return self.reply([FAIL, ""])
+            except NameTaken:
+                return self.reply(409, ["error", MSG_NAME_TAKEN])
+            except NoIDLeft:
+                return self.reply(507, ["error", MSG_NO_ID_LEFT])
         finally:
             conn.close()
 
         print("  注册成功  {:<16} {}".format(name, user_id), flush=True)
-        return self.reply([OK, user_id])
+        return self.reply(200, ["success", user_id])
 
     def handle_login(self, name, passwd_hash):
         conn = connect()
@@ -187,10 +216,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if user_id is None:
             print("  登录失败  {}".format(name), flush=True)
-            return self.reply([FAIL, ""])
+            return self.reply(401, ["error", MSG_WRONG_LOGIN])
 
         print("  登录成功  {:<16} {}".format(name, user_id), flush=True)
-        return self.reply([OK, user_id])
+        return self.reply(200, ["success", user_id])
 
     # ----- 工具 -----
 
@@ -207,10 +236,9 @@ class Handler(BaseHTTPRequestHandler):
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
 
-    def reply(self, payload):
-        """一律 200，成败只看数组第一个元素。"""
+    def reply(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
