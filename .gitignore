@@ -1,0 +1,11 @@
+# 运行产物
+*.db
+*.db-journal
+__pycache__/
+*.pyc
+
+# 本地旧稿与打包文件（不属于 1.0 发布内容）
+SimpleAuth/
+*.zip
+.tmp-tool-results/
+.DS_Store
