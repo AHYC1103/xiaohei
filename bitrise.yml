@@ -1,0 +1,53 @@
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+
+workflows:
+  ios-unsigned:
+    description: 编未签名 ipa（不依赖任何证书，产物回本地用 zsign 签）
+    steps:
+      - git-clone@8: {}
+      - script@1:
+          title: 环境
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -euxo pipefail
+                xcodebuild -version
+                sw_vers
+                xcodebuild -list -project ios/SimpleAuth.xcodeproj
+      - script@1:
+          title: 编译（关闭签名）
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -euxo pipefail
+                xcodebuild \
+                  -project ios/SimpleAuth.xcodeproj \
+                  -scheme SimpleAuth \
+                  -configuration Release \
+                  -sdk iphoneos \
+                  -destination 'generic/platform=iOS' \
+                  -derivedDataPath build \
+                  CODE_SIGNING_ALLOWED=NO \
+                  CODE_SIGNING_REQUIRED=NO \
+                  CODE_SIGN_IDENTITY="" \
+                  build | xcbeautify || true
+                ls -d build/Build/Products/Release-iphoneos/*.app
+      - script@1:
+          title: 打 ipa
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -euxo pipefail
+                APP="build/Build/Products/Release-iphoneos/SimpleAuth.app"
+                test -d "$APP"
+                mkdir -p out/Payload
+                cp -R "$APP" out/Payload/
+                cd out
+                zip -qry SimpleAuth-unsigned.ipa Payload
+                unzip -l SimpleAuth-unsigned.ipa | tail -8
+      - deploy-to-bitrise-io@2:
+          inputs:
+            - deploy_path: out/SimpleAuth-unsigned.ipa
+            - is_compress: "false"
