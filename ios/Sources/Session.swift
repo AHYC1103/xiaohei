@@ -1,12 +1,6 @@
 import Foundation
 import Combine
 
-struct APIUser: Identifiable, Equatable {
-    /// 服务端返回的 10 位数字字符串，例如 "0000000001"
-    let id: String
-    let name: String
-}
-
 /// 登录状态，写进 UserDefaults，重启 App 仍是登录态。
 @MainActor
 final class Session: ObservableObject {

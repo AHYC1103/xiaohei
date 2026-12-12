@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 未登录时的设置页（弹窗）
 struct SettingsSheet: View {
-    @AppStorage("darkMode") private var darkMode = false
+    @AppStorage("appearance") private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage("apiBaseURL") private var apiBaseURL = APIClient.defaultBaseURL
 
     @Environment(\.dismiss) private var dismiss
@@ -11,7 +11,12 @@ struct SettingsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("深色模式", isOn: $darkMode)
+                    Picker("外观", selection: $appearanceRaw) {
+                        ForEach(AppearanceMode.allCases) { mode in
+                            Label(mode.title, systemImage: mode.icon).tag(mode.rawValue)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
                 } header: {
                     Text("外观")
                 }
@@ -24,8 +29,6 @@ struct SettingsSheet: View {
                         .font(.callout.monospaced())
                 } header: {
                     Text("接口地址")
-                } footer: {
-                    Text("修改后自动保存。真机调试填电脑的局域网地址，例如 http://192.168.1.10:8000")
                 }
             }
             .scrollContentBackground(.hidden)

@@ -22,8 +22,38 @@ enum APIError: Error {
     }
 }
 
+struct APIUser: Identifiable, Equatable {
+    /// 服务端返回的 10 位数字字符串，例如 "0000000001"
+    let id: String
+    var name: String
+    var avatar: String = ""
+    var email: String = ""
+    var phone: String = ""
+    var gender: String = "unknown"
+    var intro: String = ""
+    var time: String = ""
+}
+
+extension APIUser: Decodable {
+    private enum CodingKeys: String, CodingKey {
+        case id, name, avatar, email, phone, gender, intro, time
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        avatar = (try? c.decode(String.self, forKey: .avatar)) ?? ""
+        email = (try? c.decode(String.self, forKey: .email)) ?? ""
+        phone = (try? c.decode(String.self, forKey: .phone)) ?? ""
+        gender = (try? c.decode(String.self, forKey: .gender)) ?? "unknown"
+        intro = (try? c.decode(String.self, forKey: .intro)) ?? ""
+        time = (try? c.decode(String.self, forKey: .time)) ?? ""
+    }
+}
+
 enum APIClient {
-    static let defaultBaseURL = "http://127.0.0.1:8000"
+    static let defaultBaseURL = "https://xiaohei1103.pythonanywhere.com"
 
     /// 设置页自动保存的地址；留空就用默认值
     static var baseURL: String {
@@ -32,35 +62,63 @@ enum APIClient {
         return trimmed.isEmpty ? defaultBaseURL : trimmed
     }
 
-    private static var endpoint: String {
-        var base = baseURL
-        while base.hasSuffix("/") { base.removeLast() }
-        return base + "/UserLogin"
-    }
-
-    /// 密码哈希：SHA-256 十六进制小写。服务端原样存储、原样比对。
+    /// 密码哈希：SHA-256 十六进制小写。
+    /// 服务端不做任何加工，直接存这个值、直接比对，所以客户端和客户端之间必须一致。
     static func hash(_ password: String) -> String {
         SHA256.hash(data: Data(password.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
     }
 
-    static func register(name: String, password: String) async throws -> String {
-        try await send("register", name: name, hash: hash(password))
+    // MARK: - 账号
+
+    static func login(name: String, password: String) async throws -> APIUser {
+        let data = try await post("/User/Login", [
+            "name": name,
+            "passwd": hash(password)
+        ])
+        return try decodeUser(data)
     }
 
-    static func login(name: String, password: String) async throws -> String {
-        try await send("login", name: name, hash: hash(password))
+    static func register(
+        name: String,
+        password: String,
+        email: String = "",
+        phone: String = "",
+        gender: String = "unknown"
+    ) async throws -> APIUser {
+        var body: [String: Any] = [
+            "name": name,
+            "passwd": hash(password),
+            "gender": gender
+        ]
+        if !email.isEmpty { body["email"] = email }
+        if !phone.isEmpty { body["phone"] = phone }
+
+        let data = try await post("/User/Register", body)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let uid = json["id"] as? String ?? ""
+        return APIUser(id: uid, name: name)
     }
 
-    private static func send(_ action: String, name: String, hash: String) async throws -> String {
-        guard let url = URL(string: endpoint) else { throw APIError.invalidURL }
+    /// 拉最新资料（注册后用、账号页刷新用）
+    static func profile(name: String) async throws -> APIUser {
+        let data = try await post("/User/GetInfo", ["name": name])
+        return try decodeUser(data)
+    }
+
+    // MARK: - 底座
+
+    private static func post(_ path: String, _ body: [String: Any]) async throws -> Data {
+        var base = baseURL
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let url = URL(string: base + path) else { throw APIError.invalidURL }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.timeoutInterval = 15
+        request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [action, name, hash])
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let data: Data
         do {
@@ -69,31 +127,38 @@ enum APIClient {
             throw APIError.network(error.localizedDescription)
         }
 
-        guard let array = try? JSONDecoder().decode([String].self, from: data),
-              let first = array.first else {
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw APIError.badResponse
         }
-        guard first == "success" else {
-            throw APIError.server(chinese(array.count > 1 ? array[1] : ""))
+        guard (json["success"] as? Bool) == true else {
+            throw APIError.server(humanize(json["error"] as? String ?? ""))
         }
-        return array.count > 1 ? array[1] : ""
+        return data
     }
 
-    /// 服务端返回英文原因，这里翻成给用户看的话
-    private static func chinese(_ reason: String) -> String {
-        switch reason {
-        case "Name already taken":
-            return "该昵称已被使用"
-        case "Wrong name or password":
-            return "名称或密码错误"
-        case "Invalid name":
-            return "名称仅限字母与数字，长度小于 64 位"
-        case "No ID left":
-            return "服务端 ID 已发完"
-        case "Invalid request":
-            return "请求格式有误"
+    private static func decodeUser(_ data: Data) throws -> APIUser {
+        struct Resp: Decodable { let user: APIUser }
+        guard let resp = try? JSONDecoder().decode(Resp.self, from: data) else {
+            throw APIError.badResponse
+        }
+        return resp.user
+    }
+
+    /// 服务端为了防探测，安全类错误只说「错误」；这里换成能看懂的话
+    private static func humanize(_ raw: String) -> String {
+        switch raw {
+        case "", "错误":
+            return "名称或密码不正确"
+        case "用户名已存在":
+            return "这个名称已经有人用了"
+        case "用户名和密码不能为空":
+            return "名称和密码都要填"
+        case "最多 340 个字":
+            return "太长了，最多 340 字"
+        case "新密码不能为空":
+            return "新密码不能为空"
         default:
-            return reason.isEmpty ? "操作失败" : reason
+            return raw
         }
     }
 }

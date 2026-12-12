@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 配色取自 Gem Wallet iOS 客户端（gemwalletcom/gem-ios, Packages/Style/Sources/Colors.swift）
 enum Theme {
@@ -33,19 +34,22 @@ enum Theme {
     }
 
     // Gem Wallet 原值
-    static let blue = hex("#2D5BE6")
-    static let blueDark = hex("#1742C5")
+    static let pink = hex("#F4BAA9")
+    /// 用在暖肉杏底上的文字色（白字对比度不够）
+    static let onAccent = hex("#4A322B")
+    static let blue = hex("#F4BAA9")   // 主强调色改为暖肉杏
+    static let blueDark = hex("#E8A794")
     static let red = hex("#F84E4E")
     static let green = hex("#1B9A6C")
     static let orange = hex("#FF9314")
     static let gray = hex("#818181")
 
-    static let text = dynamic("#222222", dark: "#FFFFFF")
-    static let secondaryText = hex("#818181")
-    static let background = dynamic("#F2F2F7", dark: "#1C1C1E")
-    static let surface = dynamic("#FFFFFF", dark: "#222222")
-    static let fill = dynamic("#F4F4F4", dark: "#333333")
-    static let separator = dynamic("#E6E6F0", dark: "#3A3A3C")
+    static let text = dynamic("#333333", dark: "#FFFFFF")
+    static let secondaryText = dynamic("#999999", dark: "#8E8E93")
+    static let background = dynamic("#F9E2EB", dark: "#1C1C20")
+    static let surface = dynamic("#FFF0F5", dark: "#242428")
+    static let fill = dynamic("#FBE7EF", dark: "#2E2E33")
+    static let separator = dynamic("#EFD5E0", dark: "#3A3A3C")
 
     static let danger = red
     static let success = green
@@ -53,6 +57,40 @@ enum Theme {
     /// 输入框 / 卡片统一样式里的填充色
     static var inputBackground: Color { surface }
     static var cardBackground: Color { surface }
+}
+
+// MARK: - 外观模式
+
+/// 跟随系统 / 浅色 / 深色
+enum AppearanceMode: String, CaseIterable, Identifiable {
+    case system, light, dark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+
+    /// nil 表示不强制，交给系统
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 }
 
 // MARK: - 工具栏位置兼容层
