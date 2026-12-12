@@ -61,6 +61,8 @@ struct BlogDetailBody: Decodable {
     let id: String?
     let title: String?
     let content: String?
+    let cover: String?
+    let time: String?
     let author: String?
     let views: Int?
     let likes: Int?

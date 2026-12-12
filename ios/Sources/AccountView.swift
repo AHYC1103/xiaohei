@@ -1,381 +1,534 @@
 import SwiftUI
 import PhotosUI
 
-/// 已登录时的账号页：资料 / 头像 / 安全 / 外观 / 接口地址
+/// 我的：头像、资料、我的文章、安全、外观、退出。
 struct AccountView: View {
     let user: APIUser
 
     @EnvironmentObject private var session: Session
-    @StateObject private var store = ProfileStore()
-
     @AppStorage("appearance") private var appearanceRaw = AppearanceMode.system.rawValue
     @AppStorage("apiBaseURL") private var apiBaseURL = APIClient.defaultBaseURL
 
-    @State private var nickname = ""
-    @State private var bio = ""
-    @State private var isPublic = true
+    @State private var profile: APIUser
     @State private var pickerItem: PhotosPickerItem?
-    @State private var editing = false
-
-    @AppStorage("notifyMessage") private var notifyMessage = true
-    @AppStorage("notifyReminder") private var notifyReminder = true
-    @AppStorage("profileVisibility") private var visibility = "all"
-
+    @State private var uploadingAvatar = false
+    @State private var showEdit = false
     @State private var showPassword = false
-    @State private var showDelete = false
-    @State private var deletePassword = ""
+    @State private var showSettings = false
+    @State private var myPosts: [BlogPost] = []
+    @State private var errorText: String?
+    @State private var toast: String?
+
+    init(user: APIUser) {
+        self.user = user
+        _profile = State(initialValue: user)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Theme.background.ignoresSafeArea()
+
+                ScrollView {
+                    VStack(spacing: 16) {
+                        profileCard
+                        statsRow
+                        myPostsSection
+                        settingsCard
+                        logoutButton
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 30)
+                }
+                .refreshable { await refresh() }
+            }
+            .navigationTitle("我的")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .compatTrailing) {
+                    Button {
+                        showEdit = true
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.blueDark)
+                    }
+                    .accessibilityLabel("编辑资料")
+                }
+            }
+            .task { await refresh() }
+            .onChange(of: pickerItem) { item in
+                guard let item else { return }
+                Task { await uploadAvatar(item) }
+            }
+            .sheet(isPresented: $showEdit) {
+                EditProfileSheet(profile: profile) { email, phone, gender, intro in
+                    await saveProfile(email: email, phone: phone, gender: gender, intro: intro)
+                }
+            }
+            .sheet(isPresented: $showPassword) {
+                ChangePasswordSheet(name: profile.name)
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsSheet()
+            }
+            .overlay(alignment: .bottom) {
+                if let toast {
+                    Text(toast)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .background(Color.black.opacity(0.78), in: Capsule())
+                        .padding(.bottom, 24)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: toast)
+        }
+    }
+
+    // MARK: - 资料卡
+
+    private var profileCard: some View {
+        VStack(spacing: 12) {
+            PhotosPicker(selection: $pickerItem, matching: .images) {
+                avatarView
+                    .overlay(alignment: .bottomTrailing) {
+                        if uploadingAvatar {
+                            ProgressView()
+                                .tint(Theme.blueDark)
+                                .padding(6)
+                                .background(Theme.surface, in: Circle())
+                                .offset(x: 2, y: 2)
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+
+            VStack(spacing: 4) {
+                Text(profile.name)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+
+                Text("#\(profile.id)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(Theme.secondaryText)
+
+                Text(profile.intro.isEmpty ? "还没有简介" : profile.intro)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(profile.intro.isEmpty ? Theme.secondaryText.opacity(0.7) : Theme.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 22)
+        .padding(.horizontal, 18)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Theme.separator, lineWidth: 0.6)
+        )
+        .padding(.top, 6)
+    }
+
+    private var avatarView: some View {
+        Group {
+            if let url = APIClient.userFileURL(profile.avatar) {
+                AsyncImage(url: url) { phase in
+                    if case .success(let img) = phase {
+                        img.resizable().scaledToFill()
+                    } else {
+                        avatarFallback
+                    }
+                }
+            } else {
+                avatarFallback
+            }
+        }
+        .frame(width: 78, height: 78)
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(Theme.pink.opacity(0.55), lineWidth: 1.5))
+    }
+
+    private var avatarFallback: some View {
+        ZStack {
+            Theme.fill
+            Text(String(profile.name.prefix(1)))
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(Theme.blueDark)
+        }
+    }
+
+    private var statsRow: some View {
+        HStack(spacing: 0) {
+            stat(String(myPosts.count), "文章")
+            divider
+            stat("\(myPosts.reduce(0) { $0 + $1.views })", "阅读")
+            divider
+            stat("\(myPosts.reduce(0) { $0 + $1.likes })", "获赞")
+        }
+        .padding(.vertical, 14)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Theme.separator, lineWidth: 0.6)
+        )
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundStyle(Theme.text)
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.secondaryText)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.separator)
+            .frame(width: 1, height: 22)
+    }
+
+    // MARK: - 我的文章
+
+    private var myPostsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("我的文章")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                Text("\(myPosts.count) 篇")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondaryText)
+            }
+            .padding(.horizontal, 4)
+
+            if myPosts.isEmpty {
+                Text("还没写过东西")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 6)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(myPosts.enumerated()), id: \.element.id) { index, post in
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(post.title)
+                                    .font(.system(size: 13.5, weight: .medium))
+                                    .foregroundStyle(Theme.text)
+                                    .lineLimit(1)
+                                Text("\(post.dateText) · \(post.views) 阅读 · \(post.likes) 赞")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
+                            Spacer(minLength: 0)
+                            Button {
+                                Task { await delete(post) }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.danger.opacity(0.8))
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+
+                        if index != myPosts.count - 1 {
+                            Rectangle()
+                                .fill(Theme.separator)
+                                .frame(height: 0.6)
+                                .padding(.leading, 14)
+                        }
+                    }
+                }
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Theme.separator, lineWidth: 0.6)
+                )
+            }
+        }
+    }
+
+    // MARK: - 设置入口
+
+    private var settingsCard: some View {
+        VStack(spacing: 0) {
+            row(icon: "person.text.rectangle", title: "编辑资料") { showEdit = true }
+            line
+            row(icon: "lock.rotation", title: "修改密码") { showPassword = true }
+            line
+            row(icon: "circle.lefthalf.filled", title: "外观", detail: AppearanceMode(rawValue: appearanceRaw)?.title ?? "跟随系统") {
+                showSettings = true
+            }
+        }
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Theme.separator, lineWidth: 0.6)
+        )
+    }
+
+    private var line: some View {
+        Rectangle().fill(Theme.separator).frame(height: 0.6).padding(.leading, 46)
+    }
+
+    private func row(icon: String, title: String, detail: String? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.blueDark)
+                    .frame(width: 22)
+                Text(title)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.text)
+                Spacer()
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText.opacity(0.6))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var logoutButton: some View {
+        Button {
+            session.signOut()
+        } label: {
+            Text("退出登录")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.danger)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Theme.separator, lineWidth: 0.6)
+                )
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
+    // MARK: - 动作
+
+    private func refresh() async {
+        if let latest = try? await APIClient.profile(name: profile.name) {
+            await MainActor.run {
+                profile = latest
+                session.signIn(user: latest)
+            }
+        }
+        if let result = try? await APIClient.blogList(name: profile.name) {
+            await MainActor.run { myPosts = result.list }
+        }
+    }
+
+    private func saveProfile(email: String, phone: String, gender: String, intro: String) async {
+        do {
+            try await APIClient.updateProfile(name: profile.name, email: email, phone: phone, gender: gender, intro: intro)
+            await refresh()
+            await MainActor.run { flash("已保存") }
+        } catch {
+            await MainActor.run { flash((error as? APIError)?.message ?? "保存失败") }
+        }
+    }
+
+    private func uploadAvatar(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+        await MainActor.run { uploadingAvatar = true }
+        do {
+            _ = try await APIClient.uploadAvatar(userID: profile.id, data: data)
+            await refresh()
+            await MainActor.run { uploadingAvatar = false; flash("头像已换") }
+        } catch {
+            await MainActor.run {
+                uploadingAvatar = false
+                flash((error as? APIError)?.message ?? "上传失败")
+            }
+        }
+    }
+
+    private func delete(_ post: BlogPost) async {
+        do {
+            try await APIClient.deleteBlog(name: profile.name, id: post.id)
+            myPosts.removeAll { $0.id == post.id }
+            flash("已删除")
+        } catch {
+            flash((error as? APIError)?.message ?? "删除失败")
+        }
+    }
+
+    private func flash(_ text: String) {
+        toast = text
+        Task {
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            await MainActor.run { if toast == text { toast = nil } }
+        }
+    }
+}
+
+// MARK: - 编辑资料
+
+private struct EditProfileSheet: View {
+    let profile: APIUser
+    let onSave: (String, String, String, String) async -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var phone = ""
+    @State private var gender = "unknown"
+    @State private var intro = ""
+    @State private var saving = false
+
+    private let genders = [("unknown", "保密"), ("male", "男"), ("female", "女")]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    header
-                        .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    if editing {
-                        TextField("昵称", text: $nickname)
-                            .textInputAutocapitalization(.never)
-                        TextField("个人简介（100 字以内）", text: $bio, axis: .vertical)
-                            .lineLimit(2...4)
-                        Toggle("主页公开", isOn: $isPublic)
-                    } else {
-                        LabeledContent("昵称", value: nickname.isEmpty ? user.name : nickname)
-                        LabeledContent("简介", value: bio.isEmpty ? "还没写" : bio)
-                        LabeledContent("主页", value: isPublic ? "公开" : "仅自己")
-                        LabeledContent("ID") {
-                            Text(user.id).font(.body.monospaced())
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text("资料")
-                        Spacer()
-                        Button(editing ? "完成" : "编辑") {
-                            if editing { saveProfile() }
-                            editing.toggle()
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.blue)
-                    }
-                }
-
-                Section {
-                    PhotosPicker(selection: $pickerItem, matching: .images, photoLibrary: .shared()) {
-                        Label("更换头像", systemImage: "photo")
-                    }
-                } footer: {
-                    Text("选完自动压缩上传，不选就用默认小猫图标。")
-                }
-
-                Section {
-                    Button {
-                        showPassword = true
-                    } label: {
-                        Label("修改密码", systemImage: "lock.rotation")
-                    }
-                    Button(role: .destructive) {
-                        showDelete = true
-                    } label: {
-                        Label("注销账号", systemImage: "trash")
-                    }
-                } header: {
-                    Text("安全")
-                } footer: {
-                    Text("注销会删掉账号和资料，登录态失效，不可恢复。")
-                }
-
-                Section {
-                    HStack(spacing: 8) {
-                        Circle().fill(Theme.success).frame(width: 8, height: 8)
-                        Text("在线")
-                        Spacer()
-                        Text("最后登录 刚刚").foregroundStyle(Theme.secondaryText)
-                    }
-                    LabeledContent("等级") {
-                        Text("Lv.1 新喵").foregroundStyle(Theme.secondaryText)
-                    }
-                    LabeledContent("勋章") {
-                        Text("还没有，攒一攒就有了").foregroundStyle(Theme.secondaryText)
-                    }
-                } header: {
-                    Text("状态")
-                }
-
-                Section {
-                    NavigationLink { PlaceholderView(title: "收藏", note: "收藏的文章会出现在这里") } label: {
-                        Label("收藏", systemImage: "bookmark")
-                    }
-                    NavigationLink { PlaceholderView(title: "历史记录", note: "读过什么，这里都留着") } label: {
-                        Label("历史记录", systemImage: "clock.arrow.circlepath")
-                    }
-                    NavigationLink { PlaceholderView(title: "我的发布", note: "你写过的文章") } label: {
-                        Label("我的发布", systemImage: "square.and.pencil")
-                    }
-                } header: {
-                    Text("内容")
-                }
-
-                Section {
-                    NavigationLink { PlaceholderView(title: "关注", note: "关注的人") } label: {
-                        Label("关注", systemImage: "person.badge.plus")
-                    }
-                    NavigationLink { PlaceholderView(title: "粉丝", note: "关注你的人") } label: {
-                        Label("粉丝", systemImage: "person.2")
-                    }
-                    NavigationLink { PlaceholderView(title: "私信", note: "一对一会话") } label: {
-                        Label("私信", systemImage: "bubble.left.and.bubble.right")
-                    }
-                    NavigationLink { PlaceholderView(title: "群聊", note: "多人群组") } label: {
-                        Label("群聊", systemImage: "person.3")
-                    }
-                } header: {
-                    Text("社交")
-                } footer: {
-                    Text("这几块现在是壳子，后端接口还没写。")
-                }
-
-                Section {
-                    Toggle("消息通知", isOn: $notifyMessage)
-                    Toggle("提醒通知", isOn: $notifyReminder)
-                } header: {
-                    Text("通知")
-                }
-
-                Section {
-                    Picker("资料可见", selection: $visibility) {
-                        Text("所有人").tag("all")
-                        Text("仅关注者").tag("follower")
-                        Text("仅自己").tag("self")
-                    }
-                } header: {
-                    Text("隐私")
-                }
-
-                Section {
-                    Picker("外观", selection: $appearanceRaw) {
-                        ForEach(AppearanceMode.allCases) { mode in
-                            Label(mode.title, systemImage: mode.icon).tag(mode.rawValue)
-                        }
-                    }
-                    .pickerStyle(.navigationLink)
-                } header: {
-                    Text("外观")
-                }
-
-                Section {
-                    TextField(APIClient.defaultBaseURL, text: $apiBaseURL)
-                        .keyboardType(.URL)
+                Section("邮箱") {
+                    TextField("name@example.com", text: $email)
+                        .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .font(.callout.monospaced())
-                } header: {
-                    Text("接口地址")
                 }
-
-                Section {
-                    Button {
-                        session.signOut()
-                    } label: {
-                        Text("退出登录")
-                            .font(.body.bold())
-                            .frame(maxWidth: .infinity)
-                    }
-                    .listRowBackground(Theme.danger)
-                    .foregroundStyle(.white)
+                Section("手机") {
+                    TextField("11 位", text: $phone)
+                        .keyboardType(.phonePad)
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("账号")
-            .navigationBarTitleDisplayMode(.inline)
-            .task { await store.load(id: user.id) }
-            .onChange(of: store.profile) { p in
-                guard let p, !editing else { return }
-                nickname = p.nickname
-                bio = p.bio
-                isPublic = p.isPublic == 1
-            }
-            .onChange(of: pickerItem) { item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let image = UIImage(data: data) {
-                        await store.uploadAvatar(id: user.id, image: image)
-                    }
-                    pickerItem = nil
-                }
-            }
-            .sheet(isPresented: $showPassword) {
-                ChangePasswordView(userID: user.id)
-            }
-            .alert("注销账号", isPresented: $showDelete) {
-                SecureField("输入密码确认", text: $deletePassword)
-                Button("取消", role: .cancel) { deletePassword = "" }
-                Button("注销", role: .destructive) { deleteAccount() }
-            } message: {
-                Text("账号和资料会一起删除，不能恢复。")
-            }
-            .overlay(alignment: .bottom) {
-                if let hint = store.savedHint {
-                    Text(hint)
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(Theme.surface, in: Capsule())
-                        .overlay(Capsule().stroke(Theme.separator, lineWidth: 0.5))
-                        .padding(.bottom, 12)
-                        .transition(.opacity)
-                }
-            }
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            Group {
-                if let url = store.profile?.avatarURL {
-                    AsyncImage(url: url) { phase in
-                        if case .success(let img) = phase {
-                            img.resizable().scaledToFill()
-                        } else {
-                            defaultAvatar
+                Section("性别") {
+                    Picker("性别", selection: $gender) {
+                        ForEach(genders, id: \.0) { pair in
+                            Text(pair.1).tag(pair.0)
                         }
                     }
-                } else {
-                    defaultAvatar
+                    .pickerStyle(.segmented)
+                }
+                Section("简介") {
+                    TextField("一句话介绍自己", text: $intro, axis: .vertical)
+                        .lineLimit(2...5)
                 }
             }
-            .frame(width: 64, height: 64)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(nickname.isEmpty ? user.name : nickname)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                Text("ID \(user.id)")
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.secondaryText)
-                if let err = store.errorText {
-                    Text(err).font(.caption2).foregroundStyle(Theme.danger)
+            .navigationTitle("编辑资料")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .compatTrailing) {
+                    Button {
+                        saving = true
+                        Task {
+                            await onSave(email, phone, gender, intro)
+                            await MainActor.run { saving = false; dismiss() }
+                        }
+                    } label: {
+                        if saving { ProgressView() } else { Text("保存").fontWeight(.semibold) }
+                    }
+                    .disabled(saving)
                 }
             }
-            Spacer()
-        }
-        .padding(.vertical, 6)
-    }
-
-    private var defaultAvatar: some View {
-        Image(systemName: "cat.fill")
-            .font(.system(size: 30))
-            .foregroundStyle(Theme.blue)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.fill)
-    }
-
-    private func saveProfile() {
-        var p = store.profile ?? UserProfile(id: user.id, name: user.name, nickname: nickname,
-                                             bio: bio, avatar: "", bg: "", isPublic: isPublic ? 1 : 0)
-        p.nickname = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        p.bio = String(bio.prefix(100))
-        p.isPublic = isPublic ? 1 : 0
-        store.profile = p
-        Task { await store.save(p) }
-    }
-
-    private func deleteAccount() {
-        let pwd = deletePassword
-        deletePassword = ""
-        Task {
-            do {
-                try await store.deleteAccount(id: user.id, password: pwd)
-                session.signOut()
-            } catch {
-                store.errorText = (error as? APIError)?.message ?? "注销失败"
+            .onAppear {
+                email = profile.email
+                phone = profile.phone
+                gender = genders.contains(where: { $0.0 == profile.gender }) ? profile.gender : "unknown"
+                intro = profile.intro
             }
         }
     }
 }
 
-/// 修改密码
-struct ChangePasswordView: View {
-    let userID: String
+// MARK: - 改密码
+
+private struct ChangePasswordSheet: View {
+    let name: String
 
     @Environment(\.dismiss) private var dismiss
     @State private var old = ""
     @State private var new = ""
     @State private var confirm = ""
     @State private var errorText: String?
-    @State private var isLoading = false
+    @State private var saving = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                Section("原密码") {
                     SecureField("当前密码", text: $old)
-                    SecureField("新密码（至少 8 位）", text: $new)
+                }
+                Section("新密码") {
+                    SecureField("新密码", text: $new)
                     SecureField("再输一次", text: $confirm)
                 }
                 if let errorText {
-                    Section { Text(errorText).foregroundStyle(Theme.danger).font(.footnote) }
-                }
-                Section {
-                    PrimaryButton(title: "保存", isLoading: isLoading, action: submit)
-                        .listRowBackground(Color.clear)
+                    Text(errorText)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.danger)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
             .navigationTitle("修改密码")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .compatTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .compatTrailing) {
+                    Button {
+                        submit()
+                    } label: {
+                        if saving { ProgressView() } else { Text("保存").fontWeight(.semibold) }
+                    }
+                    .disabled(saving || old.isEmpty || new.isEmpty)
                 }
             }
         }
     }
 
     private func submit() {
-        guard !isLoading else { return }
         errorText = nil
-        guard new.count >= 8 else { errorText = "新密码至少 8 位"; return }
-        guard new == confirm else { errorText = "两次输入不一致"; return }
-        isLoading = true
+        guard new == confirm else {
+            errorText = "两次输入的新密码不一样"
+            return
+        }
+        guard new.count <= 340 else {
+            errorText = "新密码最多 340 字"
+            return
+        }
+        saving = true
         Task {
-            defer { isLoading = false }
             do {
-                try await ProfileStore().changePassword(id: userID, old: old, new: new)
-                dismiss()
+                try await APIClient.changePassword(name: name, old: old, new: new)
+                await MainActor.run { saving = false; dismiss() }
             } catch {
-                errorText = (error as? APIError)?.message ?? "修改失败"
+                await MainActor.run {
+                    saving = false
+                    errorText = (error as? APIError)?.message ?? "改不了，原密码对不对"
+                }
             }
         }
-    }
-}
-
-
-/// 还没做功能的占位页
-struct PlaceholderView: View {
-    let title: String
-    let note: String
-
-    var body: some View {
-        ZStack {
-            Theme.background.ignoresSafeArea()
-            VStack(spacing: 10) {
-                Image(systemName: "cat")
-                    .font(.system(size: 34))
-                    .foregroundStyle(Theme.blue)
-                Text(note)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondaryText)
-                Text("功能开发中")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.secondaryText.opacity(0.7))
-            }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

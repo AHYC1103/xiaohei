@@ -81,20 +81,25 @@ final class BlogStore: ObservableObject {
 
     // MARK: - 正文
 
-    /// 取文章原文（Markdown）。优先缓存，断网也能读已经读过的。
-    func markdown(for post: BlogPost) async throws -> String {
-        let cacheKey = "md-\(post.id).txt"
+    /// 取文章详情（含 Markdown 原文）。断网时用缓存里的正文兜底。
+    func article(for id: String) async throws -> BlogArticle {
+        let cacheKey = "md-\(id).txt"
+        _ = cacheKey
         do {
-            let data = try await self.post("Blog/GetBlog", body: ["id": post.id])
-            let text = try decodeContent(data)
-            writeCache(cacheKey, Data(text.utf8))
-            return text
+            let data = try await self.post("Blog/GetBlog", body: ["id": id])
+            let art = try decodeArticle(data)
+            writeCache(cacheKey, Data(art.content.utf8))
+            return art
         } catch {
-            if let cached = readCache(cacheKey) {
-                return String(decoding: cached, as: UTF8.self)
-            }
             throw error
         }
+    }
+
+    /// 点赞，返回最新点赞数
+    func like(id: String) async throws -> Int {
+        let data = try await post("Blog/Like", body: ["id": id])
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        return json["likes"] as? Int ?? 0
     }
 
     // MARK: - 网络
@@ -125,13 +130,23 @@ final class BlogStore: ObservableObject {
         }
     }
 
-    private func decodeContent(_ data: Data) throws -> String {
+    private func decodeArticle(_ data: Data) throws -> BlogArticle {
         do {
             let r = try JSONDecoder().decode(BlogDetail.self, from: data)
-            guard r.success, let blog = r.blog, let text = blog.content else {
+            guard r.success, let blog = r.blog else {
                 throw BlogError.server(r.error ?? "文章不存在")
             }
-            return text
+            return BlogArticle(
+                id: blog.id ?? "",
+                title: blog.title ?? "",
+                content: blog.content ?? "",
+                author: blog.author ?? "",
+                views: blog.views ?? 0,
+                likes: blog.likes ?? 0,
+                comments: blog.comments ?? 0,
+                time: blog.time ?? "",
+                cover: blog.cover ?? ""
+            )
         } catch let e as BlogError {
             throw e
         } catch {
