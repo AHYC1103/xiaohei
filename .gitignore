@@ -10,3 +10,4 @@ SimpleAuth/
 .tmp-tool-results/
 .DS_Store
 certs/
+.github/
