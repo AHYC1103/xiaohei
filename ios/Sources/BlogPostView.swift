@@ -22,9 +22,10 @@ struct BlogPostView: View {
                     .padding(.top, 6)
 
                 HStack(spacing: 8) {
-                    Text(post.date).font(.system(size: 11, design: .monospaced))
-                    Text(post.time).font(.system(size: 11, design: .monospaced))
-                    Text("约 \(post.minutes) 分钟 · \(post.words) 字").font(.system(size: 11))
+                    Text(post.author).font(.system(size: 11))
+                    Text(post.dateText).font(.system(size: 11, design: .monospaced))
+                    Text(post.clockText).font(.system(size: 11, design: .monospaced))
+                    Text("\(post.views) 阅读").font(.system(size: 11))
                 }
                 .foregroundStyle(Theme.secondaryText)
 
@@ -65,9 +66,6 @@ struct BlogPostView: View {
 
     /// Markdown 里的图片是相对路径（Image/png.png），补成绝对地址
     private func resolve(_ path: String) -> URL? {
-        guard !path.isEmpty else { return nil }
-        if path.hasPrefix("http") { return URL(string: path) }
-        let rel = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        return URL(string: "blog/" + rel, relativeTo: BlogStore.base)
+        BlogStore.fileURL(path)
     }
 }

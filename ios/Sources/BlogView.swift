@@ -88,10 +88,10 @@ private struct BlogCard: View {
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Text(post.date)
+                    Text(post.dateText)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(Theme.secondaryText)
-                    Text(post.time)
+                    Text(post.clockText)
                         .font(.system(size: 10))
                         .foregroundStyle(Theme.secondaryText)
                         .padding(.horizontal, 7).padding(.vertical, 1)
@@ -101,13 +101,10 @@ private struct BlogCard: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(2)
-                if !post.desc.isEmpty {
-                    Text(post.desc)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(2)
-                }
-                Text("约 \(post.minutes) 分钟 · \(post.words) 字")
+                Text(post.author)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.secondaryText)
+                Text("\(post.views) 阅读 · \(post.likes) 赞 · \(post.comments) 评论")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.secondaryText.opacity(0.85))
             }
@@ -132,10 +129,6 @@ private struct BlogCard: View {
     }
 
     private func imageURL(_ path: String) -> URL? {
-        guard !path.isEmpty else { return nil }
-        if path.hasPrefix("http") { return URL(string: path) }
-        // 图片都在服务端的 /blog/ 下
-        let rel = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        return URL(string: "blog/" + rel, relativeTo: BlogStore.base)
+        BlogStore.fileURL(path)
     }
 }

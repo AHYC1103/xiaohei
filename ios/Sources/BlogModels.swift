@@ -4,22 +4,46 @@ import Foundation
 struct BlogPost: Identifiable, Decodable, Equatable {
     let id: String
     let title: String
-    let desc: String
     let cover: String
-    let date: String
+    let author: String
+    let views: Int
+    let likes: Int
+    let comments: Int
+    /// "2026-12-12 16:20:00"
     let time: String
-    let words: Int
-    let minutes: Int
 
     enum CodingKeys: String, CodingKey {
-        case id, title, desc, cover, date, time, words, minutes
+        case id, title, cover, author, views, likes, comments, time
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        cover = (try? c.decode(String.self, forKey: .cover)) ?? ""
+        author = (try? c.decode(String.self, forKey: .author)) ?? ""
+        views = (try? c.decode(Int.self, forKey: .views)) ?? 0
+        likes = (try? c.decode(Int.self, forKey: .likes)) ?? 0
+        comments = (try? c.decode(Int.self, forKey: .comments)) ?? 0
+        time = (try? c.decode(String.self, forKey: .time)) ?? ""
+    }
+
+    /// 2026-12-12
+    var dateText: String {
+        time.count >= 10 ? String(time.prefix(10)) : time
+    }
+
+    /// 16:20
+    var clockText: String {
+        guard time.count >= 16 else { return "" }
+        return String(time.dropFirst(11).prefix(5))
     }
 }
 
 /// POST /Blog/GetBlogInfo
 struct BlogIndex: Decodable {
-    let ok: Bool
-    let count: Int?
+    let success: Bool
+    let total: Int?
     let blogs: [BlogPost]?
     let error: String?
 
@@ -28,15 +52,19 @@ struct BlogIndex: Decodable {
 
 /// POST /Blog/GetBlog
 struct BlogDetail: Decodable {
-    let ok: Bool
-    let blog: BlogBody?
+    let success: Bool
+    let blog: BlogDetailBody?
     let error: String?
 }
 
-struct BlogBody: Decodable {
-    let id: String
-    let title: String
-    let content: String
+struct BlogDetailBody: Decodable {
+    let id: String?
+    let title: String?
+    let content: String?
+    let author: String?
+    let views: Int?
+    let likes: Int?
+    let comments: Int?
 }
 
 enum BlogError: LocalizedError {

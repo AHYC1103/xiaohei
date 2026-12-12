@@ -17,8 +17,7 @@ final class BlogStore: ObservableObject {
     /// 本次数据是磁盘缓存来的（用于界面上标一行"离线内容"）
     @Published private(set) var fromCache = false
 
-    /// 数据源。以后换域名只改这一处。
-    /// 数据源：PythonAnywhere 上的博客接口（末尾斜杠必须有，否则相对路径会被拼到域名根，404）
+    /// 数据源。末尾斜杠必须有，否则相对路径会被拼到域名根。
     static let base = URL(string: "https://xiaohei1103.pythonanywhere.com/")!
 
     private let session: URLSession
@@ -31,7 +30,7 @@ final class BlogStore: ObservableObject {
                                 diskPath: "blog")
         cfg.requestCachePolicy = .useProtocolCachePolicy
         cfg.waitsForConnectivity = false
-        cfg.timeoutIntervalForRequest = 8
+        cfg.timeoutIntervalForRequest = 10
         session = URLSession(configuration: cfg)
 
         let support = FileManager.default.urls(for: .applicationSupportDirectory,
@@ -40,20 +39,30 @@ final class BlogStore: ObservableObject {
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
     }
 
+    // MARK: - 图片地址
+
+    /// 服务端图片统一走 GET /Blog/GetFile?path=Blog/File/xxx.png
+    static func fileURL(_ path: String) -> URL? {
+        guard !path.isEmpty else { return nil }
+        if path.hasPrefix("http") { return URL(string: path) }
+        var comps = URLComponents(url: base.appendingPathComponent("Blog/GetFile"),
+                                  resolvingAgainstBaseURL: false)
+        comps?.queryItems = [URLQueryItem(name: "path", value: path)]
+        return comps?.url
+    }
+
     // MARK: - 索引
 
     func loadIndex(force: Bool = false) async {
         if !force, !posts.isEmpty { return }
         state = .loading
 
-        // 1) 先用磁盘缓存顶上，界面立刻有东西
         if let cached = readCache("posts.json"), let index = try? decodeIndex(cached) {
             posts = index.list
             fromCache = true
             state = .loaded
         }
 
-        // 2) 再拉网络（带了 If-None-Match 就自动 304）
         do {
             let data = try await post("Blog/GetBlogInfo", body: [:])
             let index = try decodeIndex(data)
@@ -65,7 +74,7 @@ final class BlogStore: ObservableObject {
             if posts.isEmpty {
                 state = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             } else {
-                fromCache = true          // 有旧数据就继续显示，不打断
+                fromCache = true
             }
         }
     }
@@ -90,7 +99,7 @@ final class BlogStore: ObservableObject {
 
     // MARK: - 网络
 
-    /// 统一 POST：body 是 JSON 对象，接口永远回 200，看 ok 字段
+    /// 统一 POST：body 是 JSON 对象，接口永远回 200，看 success 字段
     private func post(_ path: String, body: [String: String]) async throws -> Data {
         guard let url = URL(string: path, relativeTo: BlogStore.base) else { throw BlogError.badURL }
         var request = URLRequest(url: url)
@@ -104,22 +113,10 @@ final class BlogStore: ObservableObject {
         return data
     }
 
-    private func get(_ path: String) async throws -> Data {
-        let rel = path.hasPrefix("/") ? String(path.dropFirst()) : path
-        guard let url = URL(string: rel, relativeTo: BlogStore.base) else { throw BlogError.badURL }
-        var request = URLRequest(url: url)
-        request.cachePolicy = .useProtocolCachePolicy
-        let (data, response) = try await session.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw BlogError.http(http.statusCode)
-        }
-        return data
-    }
-
     private func decodeIndex(_ data: Data) throws -> BlogIndex {
         do {
             let r = try JSONDecoder().decode(BlogIndex.self, from: data)
-            guard r.ok else { throw BlogError.server(r.error ?? "接口返回失败") }
+            guard r.success else { throw BlogError.server(r.error ?? "接口返回失败") }
             return r
         } catch let e as BlogError {
             throw e
@@ -131,8 +128,10 @@ final class BlogStore: ObservableObject {
     private func decodeContent(_ data: Data) throws -> String {
         do {
             let r = try JSONDecoder().decode(BlogDetail.self, from: data)
-            guard r.ok, let blog = r.blog else { throw BlogError.server(r.error ?? "文章不存在") }
-            return blog.content
+            guard r.success, let blog = r.blog, let text = blog.content else {
+                throw BlogError.server(r.error ?? "文章不存在")
+            }
+            return text
         } catch let e as BlogError {
             throw e
         } catch {
