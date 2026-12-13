@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小黑</title>
+<style>
+  :root{--bg:#F9E2EB;--card:#FFF0F5;--text:#333;--sub:#999;--primary:#F4BAA9;--on-accent:#4A322B}
+  @media (prefers-color-scheme:dark){:root{--bg:#1C1C20;--card:#242428;--text:#fff;--sub:#8E8E93;--primary:#F7B9C8;--on-accent:#2A1E22}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+  .card{width:100%;max-width:380px;background:var(--card);border-radius:24px;padding:32px 24px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.08)}
+  .icon{width:88px;height:88px;border-radius:22px;margin:0 auto 18px;display:block;box-shadow:0 8px 24px rgba(244,186,169,.45)}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{font-size:14px;color:var(--sub);margin:0 0 24px}
+  .btn{display:block;width:100%;padding:16px;border-radius:16px;background:var(--primary);color:var(--on-accent);font-size:17px;font-weight:600;text-decoration:none}
+  .btn:active{transform:scale(.985)}
+  .meta{margin-top:20px;font-size:12.5px;color:var(--sub);line-height:1.9;text-align:left;background:rgba(45,91,230,.06);border-radius:14px;padding:14px 16px}
+  .meta b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="icon" src="./icon-180.png" alt="小黑">
+  <h1>小黑</h1>
+  <p class="sub">2.1.0 (21)</p>
+  <a class="btn" id="install" href="#">安装到 iPhone</a>
+  <div class="meta">
+    <div>包名 <b>wb.uniusc9502.tool9</b></div>
+    <div>系统要求 <b>iOS 16.0+</b></div>
+    <div>设备 <b>已绑定本机 UDID</b></div>
+  </div>
+</div>
+<script>
+  document.getElementById("install").href =
+    "itms-services://?action=download-manifest&url=" +
+    encodeURIComponent("https://lcn7okb4zbty.doubao.link/app/app_17kb6g19mq3/manifest.plist");
+</script>
+</body>
+</html>
