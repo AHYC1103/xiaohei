@@ -8,16 +8,16 @@ struct RootView: View {
             if let user = session.user {
                 TabView {
                     BlogView(user: user)
-                        .tabItem { Label("博客", systemImage: "doc.richtext") }
+                        .tabItem { Label("博客", systemImage: "square.grid.2x2") }
 
                     AccountView(user: user)
-                        .tabItem { Label("账号", systemImage: "person.crop.circle") }
+                        .tabItem { Label("我的", systemImage: "person.crop.circle") }
                 }
+                .tint(Theme.blueDark)
             } else {
                 AuthView()
             }
         }
-        .tint(Theme.blue)
         .background(Theme.background)
         .animation(.easeInOut(duration: 0.2), value: session.user)
     }

@@ -109,7 +109,7 @@ enum APIClient {
 
     // MARK: - 底座
 
-    private static func post(_ path: String, _ body: [String: Any]) async throws -> Data {
+    static func post(_ path: String, _ body: [String: Any]) async throws -> Data {
         var base = baseURL
         while base.hasSuffix("/") { base.removeLast() }
         guard let url = URL(string: base + path) else { throw APIError.invalidURL }
@@ -136,7 +136,7 @@ enum APIClient {
         return data
     }
 
-    private static func decodeUser(_ data: Data) throws -> APIUser {
+    static func decodeUser(_ data: Data) throws -> APIUser {
         struct Resp: Decodable { let user: APIUser }
         guard let resp = try? JSONDecoder().decode(Resp.self, from: data) else {
             throw APIError.badResponse
@@ -145,7 +145,7 @@ enum APIClient {
     }
 
     /// 服务端为了防探测，安全类错误只说「错误」；这里换成能看懂的话
-    private static func humanize(_ raw: String) -> String {
+    static func humanize(_ raw: String) -> String {
         switch raw {
         case "", "错误":
             return "名称或密码不正确"
