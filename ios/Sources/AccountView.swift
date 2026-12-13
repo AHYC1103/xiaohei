@@ -12,6 +12,10 @@ struct AccountView: View {
     @State private var profile: APIUser
     @State private var pickerItem: PhotosPickerItem?
     @State private var uploadingAvatar = false
+    @State private var showPicker = false
+    @State private var showEgg = false
+    @State private var eggTaps = 0
+    @State private var eggReset: Task<Void, Never>?
     @State private var showEdit = false
     @State private var showPassword = false
     @State private var showSettings = false
@@ -61,6 +65,11 @@ struct AccountView: View {
                 guard let item else { return }
                 Task { await uploadAvatar(item) }
             }
+            .photosPicker(isPresented: $showPicker, selection: $pickerItem, matching: .images)
+            .sheet(isPresented: $showEgg) {
+                CatEggView()
+                    .presentationDetents([.medium])
+            }
             .sheet(isPresented: $showEdit) {
                 EditProfileSheet(profile: profile) { email, phone, gender, intro in
                     await saveProfile(email: email, phone: phone, gender: gender, intro: intro)
@@ -92,19 +101,18 @@ struct AccountView: View {
 
     private var profileCard: some View {
         VStack(spacing: 12) {
-            PhotosPicker(selection: $pickerItem, matching: .images) {
-                avatarView
-                    .overlay(alignment: .bottomTrailing) {
-                        if uploadingAvatar {
-                            ProgressView()
-                                .tint(Theme.blueDark)
-                                .padding(6)
-                                .background(Theme.surface, in: Circle())
-                                .offset(x: 2, y: 2)
-                        }
+            avatarView
+                .overlay(alignment: .bottomTrailing) {
+                    if uploadingAvatar {
+                        ProgressView()
+                            .tint(Theme.blueDark)
+                            .padding(6)
+                            .background(Theme.surface, in: Circle())
+                            .offset(x: 2, y: 2)
                     }
-            }
-            .buttonStyle(.plain)
+                }
+                .contentShape(Circle())
+                .onTapGesture { handleAvatarTap() }
 
             VStack(spacing: 4) {
                 Text(profile.name)
@@ -355,6 +363,27 @@ struct AccountView: View {
             await MainActor.run { flash("已保存") }
         } catch {
             await MainActor.run { flash((error as? APIError)?.message ?? "保存失败") }
+        }
+    }
+
+    /// 头像点 12 下出彩蛋；点一下等 0.5 秒没后续就照常开相册
+    private func handleAvatarTap() {
+        eggTaps += 1
+        eggReset?.cancel()
+
+        if eggTaps >= 12 {
+            eggTaps = 0
+            showEgg = true
+            return
+        }
+
+        eggReset = Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                if eggTaps == 1 { showPicker = true }
+                eggTaps = 0
+            }
         }
     }
 

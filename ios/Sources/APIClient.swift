@@ -107,6 +107,25 @@ enum APIClient {
         return try decodeUser(data)
     }
 
+    // MARK: - 彩蛋
+
+    /// 从服务器偷一句猫话（没写进任何文档）
+    static func meow() async throws -> MeowEgg {
+        var base = baseURL
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let url = URL(string: base + "/meow") else { throw APIError.invalidURL }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 8
+        let data: Data
+        do {
+            (data, _) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIError.network(error.localizedDescription)
+        }
+        return try JSONDecoder().decode(MeowEgg.self, from: data)
+    }
+
     // MARK: - 底座
 
     static func post(_ path: String, _ body: [String: Any]) async throws -> Data {
