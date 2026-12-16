@@ -106,11 +106,19 @@ struct FeedView: View {
     @StateObject private var store = BlogStore()
     @State private var tab = 0
     @State private var selected: BlogPost?
+    @State private var keyword = ""
+    @State private var showCompose = false
 
     private var items: [BlogPost] {
         let sorted = store.posts.sorted { $0.id > $1.id }
         // 「热门」按阅读量排，「推荐」按时间排
-        return tab == 0 ? sorted : sorted.sorted { $0.views > $1.views }
+        let ordered = tab == 0 ? sorted : sorted.sorted { $0.views > $1.views }
+        let k = keyword.trimmingCharacters(in: .whitespaces)
+        guard !k.isEmpty else { return ordered }
+        return ordered.filter {
+            $0.title.localizedCaseInsensitiveContains(k) ||
+            $0.author.localizedCaseInsensitiveContains(k)
+        }
     }
 
     var body: some View {
@@ -119,10 +127,21 @@ struct FeedView: View {
                 Theme.background.ignoresSafeArea()
 
                 VStack(spacing: 0) {
+                    searchRow
                     sectionBar
 
-                    if items.isEmpty {
+                    if items.isEmpty && keyword.isEmpty {
                         skeletonList
+                    } else if items.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 26))
+                                .foregroundStyle(Theme.secondaryText)
+                            Text("没搜到")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 14) {
@@ -146,6 +165,11 @@ struct FeedView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
             .task { await store.loadIndex() }
+            .sheet(isPresented: $showCompose) {
+                ComposeView(user: user) {
+                    Task { await store.loadIndex(force: true) }
+                }
+            }
             .navigationDestination(isPresented: Binding(
                 get: { selected != nil },
                 set: { if !$0 { selected = nil } }
@@ -155,6 +179,58 @@ struct FeedView: View {
                 }
             }
         }
+    }
+
+    // MARK: - 搜索 + 写文章
+
+    private var searchRow: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                TextField("搜标题或作者", text: $keyword)
+                    .font(.system(size: 14))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !keyword.isEmpty {
+                    Button {
+                        keyword = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.secondaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Theme.separator, lineWidth: 1)
+            )
+
+            Button {
+                showCompose = true
+            } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.blueDark)
+                    .frame(width: 40, height: 40)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Theme.separator, lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("写文章")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
     }
 
     private var sectionBar: some View {
