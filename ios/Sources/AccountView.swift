@@ -36,7 +36,6 @@ struct AccountView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         profileCard
-                        statsRow
                         myPostsSection
                         settingsCard
                         logoutButton
@@ -48,18 +47,6 @@ struct AccountView: View {
             }
             .navigationTitle("我的")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .compatTrailing) {
-                    Button {
-                        showEdit = true
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.blueDark)
-                    }
-                    .accessibilityLabel("编辑资料")
-                }
-            }
             .task { await refresh() }
             .onChange(of: pickerItem) { item in
                 guard let item else { return }
@@ -100,39 +87,69 @@ struct AccountView: View {
     // MARK: - 资料卡
 
     private var profileCard: some View {
-        VStack(spacing: 12) {
-            avatarView
-                .overlay(alignment: .bottomTrailing) {
-                    if uploadingAvatar {
-                        ProgressView()
-                            .tint(Theme.blueDark)
-                            .padding(6)
-                            .background(Theme.surface, in: Circle())
-                            .offset(x: 2, y: 2)
+        VStack(spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                avatarView
+                    .overlay(alignment: .bottomTrailing) {
+                        if uploadingAvatar {
+                            ProgressView()
+                                .tint(Theme.blueDark)
+                                .padding(6)
+                                .background(Theme.surface, in: Circle())
+                                .offset(x: 2, y: 2)
+                        }
                     }
+                    .contentShape(Circle())
+                    .onTapGesture { handleAvatarTap() }
+
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 6) {
+                        Text(profile.name)
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+
+                        Button {
+                            showEdit = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("编辑资料")
+
+                        Spacer(minLength: 0)
+                    }
+
+                    HStack(spacing: 8) {
+                        Text("UID \(profile.id)")
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(Theme.pink)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(Theme.pink.opacity(0.8), lineWidth: 1)
+                            )
+                    }
+
+                    Text(profile.intro.isEmpty ? "还没有简介" : profile.intro)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(profile.intro.isEmpty ? Theme.secondaryText.opacity(0.7) : Theme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .contentShape(Circle())
-                .onTapGesture { handleAvatarTap() }
-
-            VStack(spacing: 4) {
-                Text(profile.name)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-
-                Text("#\(profile.id)")
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Theme.secondaryText)
-
-                Text(profile.intro.isEmpty ? "还没有简介" : profile.intro)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(profile.intro.isEmpty ? Theme.secondaryText.opacity(0.7) : Theme.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 2)
+                .padding(.top, 4)
             }
+
+            Rectangle()
+                .fill(Theme.separator)
+                .frame(height: 0.6)
+
+            statsRow
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 22)
+        .padding(.vertical, 18)
         .padding(.horizontal, 18)
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -173,19 +190,13 @@ struct AccountView: View {
 
     private var statsRow: some View {
         HStack(spacing: 0) {
-            stat(String(myPosts.count), "文章")
+            stat("\(myPosts.count)", "文章")
             divider
             stat("\(myPosts.reduce(0) { $0 + $1.views })", "阅读")
             divider
             stat("\(myPosts.reduce(0) { $0 + $1.likes })", "获赞")
         }
-        .padding(.vertical, 14)
-        .background(Theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Theme.separator, lineWidth: 0.6)
-        )
+        .padding(.top, 2)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
