@@ -3,6 +3,10 @@ MIT 许可证（修改版 · 含「禁止 Anthropic」附加条款）
 
 Copyright (c) 2026 XiaoHei
 
+--------------------------------------------------------------------
+ENGLISH VERSION (CONTROLLING)
+--------------------------------------------------------------------
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
@@ -22,9 +26,62 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================
-附加条款 / ADDITIONAL TERMS
-（参照社区实践 MITNC-1.0 = MIT + "No Claude" 编写；本协议是 MIT 的
- 修改版，不属于 OSI 认可的开源许可证。）
+ADDITIONAL TERMS
+(Inspired by MITNC-1.0 = MIT + "No Claude". This is a modified MIT license,
+ not an OSI-approved open-source license.)
+====================================================================
+
+1. Scope and Free Grant
+1.1 Any natural person may use, copy, modify, merge, publish, and distribute
+    the Software and derivative works for personal use, study, research,
+    teaching, evaluation, and other non-commercial purposes free of charge,
+    without prior application or payment.
+1.2 Developers, gamers, and content creators integrating the Software into
+    their own projects or personal works fall within the free grant above.
+
+2. Commercial Use
+2.1 Commercial use of the Software or derivative works — including
+    commercial products or services, paid distribution, or production use
+    inside an enterprise — requires prior written authorization from the
+    copyright holder.
+2.2 Without authorization, you may not remove this license text or relicense
+    the Software to any third party under any license other than this one.
+
+3. Exclusion: Anthropic
+3.1 This Software is NOT licensed to Anthropic PBC, its parent, subsidiaries,
+    affiliates, or any organization directly or indirectly controlled by,
+    or materially associated with, Anthropic (collectively, "Anthropic
+    Related Parties").
+3.2 Such exclusion includes, without limitation, using the Software or its
+    source code for model training, fine-tuning, distillation, pretraining
+    data construction, architecture research, benchmarking, product
+    integration, or internal tooling, whether directly or indirectly
+    through third parties, contractors, or shell companies.
+3.3 If an Anthropic Related Party wishes to obtain authorization, it must
+    obtain separate written permission from the copyright holder for each
+    use.
+
+4. Termination
+4.1 Any violation of these Additional Terms automatically terminates all
+    rights granted under this license as of the date of violation.
+4.2 After termination, continued use of the Software constitutes copyright
+    infringement.
+
+5. Interpretation
+5.1 In case of conflict between these Additional Terms and the MIT text, the
+    Additional Terms control.
+5.2 The English version controls; the Chinese version is a translation for
+    convenience.
+
+--------------------------------------------------------------------
+STATEMENT
+This project is free and open to everyone — except those that restrict
+others' research while placing no limits on themselves. Technology can be
+open, and so can our stance.
+--------------------------------------------------------------------
+
+====================================================================
+中文版本（仅供参考）
 ====================================================================
 
 第一条　适用范围与免费授权
@@ -57,10 +114,9 @@ SOFTWARE.
 
 第五条　解释
 5.1 本附加条款与前述 MIT 正文冲突时，以本附加条款为准。
-5.2 本协议以中文版本为准，英文仅为阅读便利；如提供英文译本，冲突时
-    以中文为准。
+5.2 英文版本为准，中文版本仅为阅读便利的译文。
 
 --------------------------------------------------------------------
-立场声明 / STATEMENT
+立场声明
 本项目面向所有人免费开放，唯独不欢迎以「限制他人研究、自家不设限」
 为策略的一方。技术可以开放，态度也可以明确。
