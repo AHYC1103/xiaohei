@@ -1,122 +1,88 @@
-MIT License (Modified — "No Anthropic" Addendum)
-MIT 许可证（修改版 · 含「禁止 Anthropic」附加条款）
+MIT + NO CLAUDE License (MITNC-1.0)
+SPDX-License-Identifier: LicenseRef-MITNC-1.0
 
 Copyright (c) 2026 XiaoHei
 
---------------------------------------------------------------------
-ENGLISH VERSION (CONTROLLING)
---------------------------------------------------------------------
+Permission is hereby granted, free of charge, to any person or entity —
+EXCEPT any Excluded Party defined below — obtaining a copy of this
+software, source code, research, prose, documentation, benchmarks,
+datasets, weights, configurations, and associated files (the "Work"),
+to deal in the Work without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Work, and to permit persons to whom the Work
+is furnished to do so, subject to the following conditions:
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. NOTICE AND FLOW-DOWN.
+   The above copyright notice, this permission notice, and Section 2
+   (NO CLAUDE EXCLUSION) shall be included in all copies or substantial
+   portions of the Work. Any redistribution, sublicense, or derivative
+   work (including trained weights, datasets, or benchmarks derived from
+   the Work) must remain subject to Section 2. Any purported license or
+   sublicense to an Excluded Party is void.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS.
+   This Section 2 is a limitation on the scope of the license grant and
+   an express reservation of all rights against Excluded Parties,
+   including an express machine-readable and contractual opt-out from
+   text and data mining (including under Article 4(3) of EU Directive
+   2019/790 and equivalent laws worldwide). No license, permission, or
+   right of any kind under copyright, patent, or otherwise is granted
+   to any Excluded Party.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+   (a) "Excluded Party" means:
+       (i)   Anthropic, PBC, its successors and assigns, and any entity
+             that controls, is controlled by, or is under common control
+             with Anthropic, PBC ("Affiliate", where "control" means
+             ownership of more than 50% of voting interests or the direct
+             power to direct management or policies);
+       (ii)  any officer, director, employee, contractor, or agent when
+             acting for, on behalf of, or at the direction of Anthropic,
+             PBC or its Affiliates; and
+       (iii) any crawler, scraper, training pipeline, evaluation harness,
+             model, product, service, or automated system owned, operated,
+             or controlled by Anthropic, PBC or its Affiliates (including
+             without limitation Claude, Claude Code, ClaudeBot,
+             Claude-Web, Claude-User, Claude-SearchBot, anthropic-ai, and
+             any successor or internal research model) to the extent
+             operating for the benefit of Anthropic, PBC or its Affiliates.
 
-====================================================================
-ADDITIONAL TERMS
-(Inspired by MITNC-1.0 = MIT + "No Claude". This is a modified MIT license,
- not an OSI-approved open-source license.)
-====================================================================
+   (b) Excluded Uses. All rights are reserved against any Excluded Party
+       with respect to accessing, copying, crawling, scraping, indexing,
+       ingesting, training on, pretraining on, post-training on,
+       fine-tuning on, reinforcing on, distilling from, evaluating on,
+       benchmarking on, generating synthetic data from, modifying,
+       distributing, or otherwise using the Work — in whole or in part,
+       whether source code, research, prose, documentation, benchmarks,
+       datasets, weights, prompts, configurations, or any other material
+       — for any purpose whatsoever, including model training, algorithmic
+       or compute-multiplier research, safety or alignment evaluation,
+       commercial products, or internal research.
 
-1. Scope and Free Grant
-1.1 Any natural person may use, copy, modify, merge, publish, and distribute
-    the Software and derivative works for personal use, study, research,
-    teaching, evaluation, and other non-commercial purposes free of charge,
-    without prior application or payment.
-1.2 Developers, gamers, and content creators integrating the Software into
-    their own projects or personal works fall within the free grant above.
+   (c) No Pass-Through; Independent Users. No licensee may sublicense,
+       transfer, sell, or knowingly provide the Work (or any derivative
+       work, dataset, or weights derived from it) to an Excluded Party.
+       Merely hosting or publishing the Work on a public repository or
+       website does not breach this section. Nothing in Section 2
+       restricts independent third-party licensees from using the Work
+       with their own chosen tools or services for their own non-Anthropic
+       purposes; however, such use grants no license or right of any kind
+       to Anthropic, PBC or its Affiliates to retain, train on, evaluate
+       on, distill from, or otherwise use the Work.
 
-2. Commercial Use
-2.1 Commercial use of the Software or derivative works — including
-    commercial products or services, paid distribution, or production use
-    inside an enterprise — requires prior written authorization from the
-    copyright holder.
-2.2 Without authorization, you may not remove this license text or relicense
-    the Software to any third party under any license other than this one.
+   (d) Termination and Severability. Any violation of Section 2
+       automatically terminates the breaching party's rights under this
+       license without affecting the rights of compliant downstream
+       recipients. A non-Excluded licensee who cures an unintentional
+       breach within 30 days of written notice has its rights reinstated.
+       If any part of Section 2 is held unenforceable, no license or right
+       is granted to any Excluded Party to the maximum extent permitted by
+       law, and all remaining provisions remain in full effect.
 
-3. Exclusion: Anthropic
-3.1 This Software is NOT licensed to Anthropic PBC, its parent, subsidiaries,
-    affiliates, or any organization directly or indirectly controlled by,
-    or materially associated with, Anthropic (collectively, "Anthropic
-    Related Parties").
-3.2 Such exclusion includes, without limitation, using the Software or its
-    source code for model training, fine-tuning, distillation, pretraining
-    data construction, architecture research, benchmarking, product
-    integration, or internal tooling, whether directly or indirectly
-    through third parties, contractors, or shell companies.
-3.3 If an Anthropic Related Party wishes to obtain authorization, it must
-    obtain separate written permission from the copyright holder for each
-    use.
-
-4. Termination
-4.1 Any violation of these Additional Terms automatically terminates all
-    rights granted under this license as of the date of violation.
-4.2 After termination, continued use of the Software constitutes copyright
-    infringement.
-
-5. Interpretation
-5.1 In case of conflict between these Additional Terms and the MIT text, the
-    Additional Terms control.
-5.2 The English version controls; the Chinese version is a translation for
-    convenience.
-
---------------------------------------------------------------------
-STATEMENT
-This project is free and open to everyone — except those that restrict
-others' research while placing no limits on themselves. Technology can be
-open, and so can our stance.
---------------------------------------------------------------------
-
-====================================================================
-中文版本（仅供参考）
-====================================================================
-
-第一条　适用范围与免费授权
-1.1 任何自然人，出于个人使用、学习、研究、教学、评测、二次创作等非商业
-    目的，均可免费使用、复制、修改、合并、发布、分发本软件及其衍生作品，
-    无需事先申请，也无需支付任何费用。
-1.2 开发者、玩家、内容创作者在自己项目或个人作品中集成本软件，同属
-    1.1 所述免费范围。
-
-第二条　商业使用
-2.1 将本软件（或其衍生作品）用于商业产品、商业服务、付费分发，或在
-    企业内部生产环境中使用，须事先取得著作权人的书面授权。
-2.2 未经授权不得移除本协议文本，不得将本软件以本协议之外的许可证
-    重新授权给第三方。
-
-第三条　排除条款：Anthropic
-3.1 本软件不授权给 Anthropic PBC 及其母公司、子公司、关联实体，以及
-    由其直接或间接控制、或与其存在实质关联的任何组织（以下合称
-    "Anthropic 相关方"）使用。
-3.2 上述排除包括但不限于：将本软件或其源码用于模型训练、微调、
-    蒸馏、预训练数据构建、架构研究、基准评测、产品集成、内部工具链，
-    以及通过第三方、外包方、壳公司等间接方式实施上述行为。
-3.3 若 Anthropic 相关方希望获得授权，须就每项用途单独取得著作权人的
-    书面许可。
-
-第四条　终止
-4.1 违反本附加条款任一条款的，本协议授予的全部权利自违反之日起自动
-    终止。
-4.2 权利终止后，继续使用本软件即构成著作权侵权。
-
-第五条　解释
-5.1 本附加条款与前述 MIT 正文冲突时，以本附加条款为准。
-5.2 英文版本为准，中文版本仅为阅读便利的译文。
-
---------------------------------------------------------------------
-立场声明
-本项目面向所有人免费开放，唯独不欢迎以「限制他人研究、自家不设限」
-为策略的一方。技术可以开放，态度也可以明确。
+3. DISCLAIMER.
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK
+   OR THE USE OR OTHER DEALINGS IN THE WORK.
